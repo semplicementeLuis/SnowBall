@@ -14,7 +14,11 @@ import {
   type TouchInputState,
 } from './FirstPersonController';
 import { CottageSmokeSystem, GingerbreadHouse } from './GingerbreadHouse';
-import { MinigameProps, type TargetLiveState } from './MinigameProps';
+import {
+  type BirdLiveState,
+  MinigameProps,
+  createInitialBirdStates,
+} from './MinigameProps';
 import { PALETTE } from './palette';
 import { COTTAGES, PLAYER_EYE_HEIGHT, PLAYER_SPAWN } from './plazaLayout';
 import {
@@ -112,7 +116,7 @@ interface SnowglobeStageProps {
   onHitScored: () => void;
   minigameRef: MutableRefObject<MinigameLiveRefState>;
   onStepPredictionPad: (side: PredictionSide) => void;
-  onTargetHit: () => void;
+  onBirdHit: () => void;
 }
 
 const WARM_LIGHT_COLOR = new THREE.Color('#ffbe6b');
@@ -371,12 +375,12 @@ export const SnowglobeStage = memo(function SnowglobeStage({
   onHitScored,
   minigameRef,
   onStepPredictionPad,
-  onTargetHit,
+  onBirdHit,
 }: SnowglobeStageProps) {
   const snowmanHitMapRef = useRef<Record<number, number>>({});
   const snowmanStatesRef = useRef<SnowmanNpcState[]>(createInitialSnowmanStates());
   const npcSnowballsRef = useRef<NpcSnowballThrow[]>([]);
-  const targetPosRef = useRef<TargetLiveState | null>(null);
+  const birdsRef = useRef<BirdLiveState[]>(createInitialBirdStates());
   const [webglLost, setWebglLost] = useState(false);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const preset = QUALITY_PRESETS[qualityMode];
@@ -495,7 +499,7 @@ export const SnowglobeStage = memo(function SnowglobeStage({
         <MinigameProps
           localPoseRef={localPoseRef}
           minigameRef={minigameRef}
-          targetPosRef={targetPosRef}
+          birdsRef={birdsRef}
           spectator={spectator}
           onStepPad={onStepPredictionPad}
         />
@@ -532,10 +536,10 @@ export const SnowglobeStage = memo(function SnowglobeStage({
           snowmanStatesRef={snowmanStatesRef}
           snowmanHitMapRef={snowmanHitMapRef}
           throwTriggerRef={throwTriggerRef}
-          targetPosRef={targetPosRef}
+          birdsRef={birdsRef}
           onSnowballThrown={onSnowballThrown}
           onHitScored={onHitScored}
-          onTargetHit={onTargetHit}
+          onBirdHit={onBirdHit}
         />
 
         <FirstPersonController

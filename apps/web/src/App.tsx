@@ -276,7 +276,7 @@ export function App() {
         onHitScored={handleHitScored}
         minigameRef={minigames.minigameRef}
         onStepPredictionPad={minigames.placePrediction}
-        onTargetHit={minigames.onTargetHit}
+        onBirdHit={minigames.onBirdHit}
       />
 
       {/* Crisp snow-dot center reticle when pointer-locked */}

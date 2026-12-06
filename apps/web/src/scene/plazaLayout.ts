@@ -45,13 +45,6 @@ export const PREDICTION_PADS = {
   short: { x: 2.2, z: -6.4, radius: 1.22 },
 } as const;
 
-export const TARGET_STAND = {
-  x: 5.2,
-  z: 1.2,
-  rotY: -Math.PI * 0.65,
-  radius: 0.62,
-} as const;
-
 import type { CottageVariant } from './GingerbreadHouse';
 
 export interface CottagePlacement {
@@ -336,7 +329,6 @@ const FENCE_ENTRANCE_POST_Z = Math.sqrt(
 
 const CIRCLE_COLLIDERS: CircleCollider[] = [
   { x: GRAND_TREE.x, z: GRAND_TREE.z, radius: GRAND_TREE.radius },
-  { x: TARGET_STAND.x, z: TARGET_STAND.z, radius: TARGET_STAND.radius },
   { x: -WELCOME_ARCH.pillarOffsetX, z: WELCOME_ARCH.z, radius: WELCOME_ARCH.pillarRadius },
   { x: WELCOME_ARCH.pillarOffsetX, z: WELCOME_ARCH.z, radius: WELCOME_ARCH.pillarRadius },
   ...LAMP_POSITIONS.map((l) => ({ x: l.pos[0], z: l.pos[2], radius: 0.34 })),

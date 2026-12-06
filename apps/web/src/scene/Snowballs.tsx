@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { IncomingSnowball, RemotePlayerData } from '../hooks/useMultiplayer';
 import type { LocalPlayerPose } from './FirstPersonController';
 import { playSnowballHit, playSnowballThrow } from './footsteps';
-import type { TargetLiveState } from './MinigameProps';
+import type { BirdLiveState } from './MinigameProps';
 import { createSnowflakeTexture } from './palette';
 import type { NpcSnowballThrow, SnowmanNpcState } from './PlazaDetails';
 import { PLAYER_EYE_HEIGHT } from './plazaLayout';
@@ -48,10 +48,10 @@ export function Snowballs({
   snowmanStatesRef,
   snowmanHitMapRef,
   throwTriggerRef,
-  targetPosRef,
+  birdsRef,
   onSnowballThrown,
   onHitScored,
-  onTargetHit,
+  onBirdHit,
 }: {
   localPoseRef: MutableRefObject<LocalPlayerPose>;
   remotePlayersRef: MutableRefObject<Map<string, RemotePlayerData>>;
@@ -60,10 +60,10 @@ export function Snowballs({
   snowmanStatesRef: MutableRefObject<SnowmanNpcState[]>;
   snowmanHitMapRef: MutableRefObject<Record<number, number>>;
   throwTriggerRef: MutableRefObject<number>;
-  targetPosRef?: MutableRefObject<TargetLiveState | null>;
+  birdsRef?: MutableRefObject<BirdLiveState[]>;
   onSnowballThrown: (origin: Vec3, direction: Vec3) => void;
   onHitScored: () => void;
-  onTargetHit?: () => void;
+  onBirdHit?: () => void;
 }) {
   const instancedRef = useRef<THREE.InstancedMesh>(null);
   const splashPointsRef = useRef<THREE.Points>(null);
@@ -73,8 +73,8 @@ export function Snowballs({
   onSnowballThrownRef.current = onSnowballThrown;
   const onHitScoredRef = useRef(onHitScored);
   onHitScoredRef.current = onHitScored;
-  const onTargetHitRef = useRef(onTargetHit);
-  onTargetHitRef.current = onTargetHit;
+  const onBirdHitRef = useRef(onBirdHit);
+  onBirdHitRef.current = onBirdHit;
 
   const snowballsRef = useRef<ActiveSnowball[]>(
     Array.from({ length: MAX_SNOWBALLS }, () => ({
@@ -279,20 +279,28 @@ export function Snowballs({
           }
         }
 
-        // Check Snowball Target Stand
-        if (!hit && targetPosRef?.current) {
-          const tgt = targetPosRef.current;
-          const dx = sb.x - tgt.x;
-          const dy = sb.y - tgt.y;
-          const dz = sb.z - tgt.z;
-          if (dx * dx + dy * dy + dz * dz < 0.68 * 0.68) {
-            tgt.hitUntilMs = now + 500;
-            spawnSplash(sb.x, sb.y, sb.z);
-            if (sb.isLocal) {
-              playSnowballHit(false);
-              onTargetHitRef.current?.();
+        // Check Flying Sky Birds
+        if (!hit && birdsRef?.current) {
+          const birds = birdsRef.current;
+          for (let bIdx = 0; bIdx < birds.length; bIdx++) {
+            const bird = birds[bIdx]!;
+            if (bird.state !== 'flying') continue;
+            const dx = sb.x - bird.x;
+            const dy = sb.y - bird.y;
+            const dz = sb.z - bird.z;
+            if (dx * dx + dy * dy + dz * dz < 0.85 * 0.85) {
+              bird.state = 'falling';
+              bird.vy = -1.2;
+              bird.hitAtMs = now;
+              bird.respawnAtMs = now + 9000;
+              spawnSplash(sb.x, sb.y, sb.z);
+              if (sb.isLocal) {
+                playSnowballHit(true);
+                onBirdHitRef.current?.();
+              }
+              hit = true;
+              break;
             }
-            hit = true;
           }
         }
 

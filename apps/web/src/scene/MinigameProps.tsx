@@ -3,14 +3,105 @@ import { type MutableRefObject, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { MinigameLiveRefState, PredictionSide } from '../hooks/useMinigames';
 import type { LocalPlayerPose } from './FirstPersonController';
-import { PALETTE, createCandyStripeTexture } from './palette';
-import { PREDICTION_PADS, TARGET_STAND } from './plazaLayout';
+import { PALETTE } from './palette';
+import { PREDICTION_PADS } from './plazaLayout';
 
-export interface TargetLiveState {
+export interface BirdLiveState {
+  id: number;
   x: number;
   y: number;
   z: number;
-  hitUntilMs: number;
+  vy: number;
+  state: 'flying' | 'falling' | 'respawning';
+  hitAtMs: number;
+  respawnAtMs: number;
+}
+
+interface BirdFlightConfig {
+  id: number;
+  radiusX: number;
+  radiusZ: number;
+  centerX: number;
+  centerZ: number;
+  baseY: number;
+  bobAmp: number;
+  speed: number;
+  phase: number;
+  bodyColor: string;
+  wingColor: string;
+  bellyColor: string;
+}
+
+const BIRD_CONFIGS: readonly BirdFlightConfig[] = [
+  {
+    id: 0,
+    radiusX: 7.5,
+    radiusZ: 6.0,
+    centerX: 0,
+    centerZ: -1.0,
+    baseY: 4.8,
+    bobAmp: 0.45,
+    speed: 0.48,
+    phase: 0,
+    bodyColor: '#e53935', // Festive Red Cardinal
+    wingColor: '#b71c1c',
+    bellyColor: '#fff3e0',
+  },
+  {
+    id: 1,
+    radiusX: 9.5,
+    radiusZ: 8.5,
+    centerX: 0.5,
+    centerZ: 0.5,
+    baseY: 5.6,
+    bobAmp: 0.55,
+    speed: -0.39,
+    phase: 1.7,
+    bodyColor: '#f59e0b', // Golden Finch
+    wingColor: '#b45309',
+    bellyColor: '#fef3c7',
+  },
+  {
+    id: 2,
+    radiusX: 6.2,
+    radiusZ: 8.0,
+    centerX: -1.0,
+    centerZ: 1.5,
+    baseY: 4.4,
+    bobAmp: 0.4,
+    speed: 0.56,
+    phase: 3.3,
+    bodyColor: '#0ea5e9', // Frost Bluejay
+    wingColor: '#0369a1',
+    bellyColor: '#e0f2fe',
+  },
+  {
+    id: 3,
+    radiusX: 10.5,
+    radiusZ: 6.8,
+    centerX: 0,
+    centerZ: -2.0,
+    baseY: 6.2,
+    bobAmp: 0.6,
+    speed: -0.44,
+    phase: 4.9,
+    bodyColor: '#10b981', // Emerald Robin
+    wingColor: '#047857',
+    bellyColor: '#d1fae5',
+  },
+];
+
+export function createInitialBirdStates(): BirdLiveState[] {
+  return BIRD_CONFIGS.map((cfg) => ({
+    id: cfg.id,
+    x: cfg.centerX + Math.cos(cfg.phase) * cfg.radiusX,
+    y: cfg.baseY,
+    z: cfg.centerZ + Math.sin(cfg.phase) * cfg.radiusZ,
+    vy: 0,
+    state: 'flying',
+    hitAtMs: 0,
+    respawnAtMs: 0,
+  }));
 }
 
 function createPadSignTexture(
@@ -52,32 +143,163 @@ function createPadSignTexture(
   return tex;
 }
 
-function createBullseyeTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const cx = 128;
-    const cy = 128;
-    const rings: Array<[number, string]> = [
-      [122, '#FFF7E8'],
-      [96, '#D62828'],
-      [68, '#FFF7E8'],
-      [42, '#D62828'],
-      [20, '#F5B82E'],
-    ];
-    for (const [radius, color] of rings) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
+function SkyBird({
+  config,
+  birdsRef,
+}: {
+  config: BirdFlightConfig;
+  birdsRef: MutableRefObject<BirdLiveState[]>;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const leftWingRef = useRef<THREE.Group>(null);
+  const rightWingRef = useRef<THREE.Group>(null);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
+    const now = Date.now();
+    const bird = birdsRef.current[config.id];
+    const group = groupRef.current;
+    if (!bird || !group) return;
+
+    if (bird.state === 'respawning') {
+      if (now >= bird.respawnAtMs) {
+        bird.state = 'flying';
+        bird.vy = 0;
+      } else {
+        group.visible = false;
+        return;
+      }
     }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+
+    if (bird.state === 'flying') {
+      group.visible = true;
+      const angle = t * config.speed + config.phase;
+      const nextX = config.centerX + Math.cos(angle) * config.radiusX;
+      const nextZ = config.centerZ + Math.sin(angle) * config.radiusZ;
+      const nextY = config.baseY + Math.sin(t * 2.1 + config.phase) * config.bobAmp;
+
+      // Tangent direction for heading
+      const vx = -Math.sin(angle) * config.radiusX * config.speed;
+      const vz = Math.cos(angle) * config.radiusZ * config.speed;
+      const heading = Math.atan2(vx, vz);
+
+      bird.x = nextX;
+      bird.y = nextY;
+      bird.z = nextZ;
+
+      group.position.set(nextX, nextY, nextZ);
+      group.rotation.set(0, heading, Math.sin(t * 2.1 + config.phase) * 0.08);
+
+      const flap = Math.sin(t * 13.5 + config.phase) * 0.68;
+      if (leftWingRef.current) leftWingRef.current.rotation.z = flap;
+      if (rightWingRef.current) rightWingRef.current.rotation.z = -flap;
+    } else if (bird.state === 'falling') {
+      group.visible = true;
+      bird.vy -= 14.5 * dt;
+      bird.y += bird.vy * dt;
+
+      if (bird.y <= 0.25) {
+        bird.y = 0.25;
+        bird.vy = 0;
+        if (now - bird.hitAtMs > 1800) {
+          bird.state = 'respawning';
+          group.visible = false;
+          return;
+        }
+      }
+
+      group.position.set(bird.x, bird.y, bird.z);
+      if (bird.y > 0.26) {
+        group.rotation.x += dt * 7.5;
+        group.rotation.z += dt * 9.0;
+      }
+      if (leftWingRef.current) leftWingRef.current.rotation.z = 0.55;
+      if (rightWingRef.current) rightWingRef.current.rotation.z = -0.55;
+    }
+  });
+
+  return (
+    <group ref={groupRef} scale={1.15}>
+      {/* Body */}
+      <mesh castShadow>
+        <sphereGeometry args={[0.26, 12, 10]} />
+        <meshStandardMaterial color={config.bodyColor} roughness={0.45} />
+      </mesh>
+      {/* Belly */}
+      <mesh position={[0, -0.05, 0.06]}>
+        <sphereGeometry args={[0.21, 10, 8]} />
+        <meshStandardMaterial color={config.bellyColor} roughness={0.55} />
+      </mesh>
+      {/* Head */}
+      <mesh position={[0, 0.16, 0.22]} castShadow>
+        <sphereGeometry args={[0.16, 10, 8]} />
+        <meshStandardMaterial color={config.bodyColor} roughness={0.45} />
+      </mesh>
+      {/* Beak */}
+      <mesh position={[0, 0.14, 0.39]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.055, 0.16, 6]} />
+        <meshStandardMaterial color="#f59e0b" roughness={0.4} />
+      </mesh>
+      {/* Tail */}
+      <mesh position={[0, 0.05, -0.32]} rotation={[-0.35, 0, 0]}>
+        <boxGeometry args={[0.18, 0.04, 0.28]} />
+        <meshStandardMaterial color={config.wingColor} roughness={0.5} />
+      </mesh>
+      {/* Left Wing */}
+      <group ref={leftWingRef} position={[0.18, 0.05, 0]}>
+        <mesh position={[0.22, 0, 0]} castShadow>
+          <boxGeometry args={[0.42, 0.04, 0.22]} />
+          <meshStandardMaterial color={config.wingColor} roughness={0.45} />
+        </mesh>
+      </group>
+      {/* Right Wing */}
+      <group ref={rightWingRef} position={[-0.18, 0.05, 0]}>
+        <mesh position={[-0.22, 0, 0]} castShadow>
+          <boxGeometry args={[0.42, 0.04, 0.22]} />
+          <meshStandardMaterial color={config.wingColor} roughness={0.45} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+export function MinigameProps({
+  localPoseRef,
+  minigameRef,
+  birdsRef,
+  spectator,
+  onStepPad,
+}: {
+  localPoseRef: MutableRefObject<LocalPlayerPose>;
+  minigameRef: MutableRefObject<MinigameLiveRefState>;
+  birdsRef: MutableRefObject<BirdLiveState[]>;
+  spectator: boolean;
+  onStepPad: (side: PredictionSide) => void;
+}) {
+  return (
+    <group>
+      <PredictionPad
+        side="long"
+        position={[PREDICTION_PADS.long.x, 0, PREDICTION_PADS.long.z]}
+        localPoseRef={localPoseRef}
+        minigameRef={minigameRef}
+        spectator={spectator}
+        onStepPad={onStepPad}
+      />
+      <PredictionPad
+        side="short"
+        position={[PREDICTION_PADS.short.x, 0, PREDICTION_PADS.short.z]}
+        localPoseRef={localPoseRef}
+        minigameRef={minigameRef}
+        spectator={spectator}
+        onStepPad={onStepPad}
+      />
+      {BIRD_CONFIGS.map((cfg) => (
+        <SkyBird key={cfg.id} config={cfg} birdsRef={birdsRef} />
+      ))}
+    </group>
+  );
 }
 
 function PredictionPad({
@@ -232,151 +454,6 @@ function PredictionPad({
         <planeGeometry args={[1.95, 0.74]} />
         <meshBasicMaterial map={signTexture} transparent side={THREE.DoubleSide} />
       </mesh>
-    </group>
-  );
-}
-
-function SnowballTargetStand({
-  targetPosRef,
-}: {
-  targetPosRef: MutableRefObject<TargetLiveState | null>;
-}) {
-  const swingGroupRef = useRef<THREE.Group>(null);
-  const discMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const worldVec = useMemo(() => new THREE.Vector3(), []);
-
-  const stripeTex = useMemo(() => createCandyStripeTexture(), []);
-  const bullseyeTex = useMemo(() => createBullseyeTexture(), []);
-  const headerTex = useMemo(
-    () =>
-      createPadSignTexture(
-        'TARGET +25',
-        'THROW SNOWBALLS',
-        'rgba(59, 30, 16, 0.94)',
-        '#F5B82E',
-      ),
-    [],
-  );
-
-  useEffect(() => {
-    return () => {
-      stripeTex.dispose();
-      bullseyeTex.dispose();
-      headerTex.dispose();
-      targetPosRef.current = null;
-    };
-  }, [bullseyeTex, headerTex, stripeTex, targetPosRef]);
-
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
-    const now = Date.now();
-    const group = swingGroupRef.current;
-    if (!group) return;
-
-    // Gentle side-to-side target oscillation
-    group.position.x = Math.sin(t * 1.65) * 0.52;
-    const hitActive =
-      targetPosRef.current !== null && targetPosRef.current.hitUntilMs > now;
-    group.rotation.x = hitActive ? Math.sin(t * 36) * 0.25 : Math.sin(t * 2.2) * 0.05;
-
-    if (discMatRef.current) {
-      discMatRef.current.emissiveIntensity = hitActive ? 0.85 : 0.15;
-    }
-
-    group.getWorldPosition(worldVec);
-    targetPosRef.current = {
-      x: worldVec.x,
-      y: worldVec.y,
-      z: worldVec.z,
-      hitUntilMs: targetPosRef.current?.hitUntilMs ?? 0,
-    };
-  });
-
-  return (
-    <group position={[TARGET_STAND.x, 0, TARGET_STAND.z]} rotation={[0, TARGET_STAND.rotY, 0]}>
-      {/* Base */}
-      <mesh position={[0, 0.07, 0]} receiveShadow>
-        <boxGeometry args={[2.1, 0.14, 0.65]} />
-        <meshStandardMaterial color={PALETTE.darkCocoa} roughness={0.75} />
-      </mesh>
-
-      {/* Left & Right Candy-Cane Posts */}
-      <mesh position={[-0.88, 1.25, 0]} castShadow>
-        <cylinderGeometry args={[0.08, 0.09, 2.4, 12]} />
-        <meshStandardMaterial map={stripeTex} roughness={0.45} />
-      </mesh>
-      <mesh position={[0.88, 1.25, 0]} castShadow>
-        <cylinderGeometry args={[0.08, 0.09, 2.4, 12]} />
-        <meshStandardMaterial map={stripeTex} roughness={0.45} />
-      </mesh>
-
-      {/* Top Crossbar */}
-      <mesh position={[0, 2.42, 0]} castShadow>
-        <boxGeometry args={[2.0, 0.16, 0.2]} />
-        <meshStandardMaterial color={PALETTE.gingerbread} roughness={0.7} />
-      </mesh>
-
-      {/* Header Sign */}
-      <mesh position={[0, 2.95, 0]}>
-        <planeGeometry args={[1.75, 0.65]} />
-        <meshBasicMaterial map={headerTex} transparent side={THREE.DoubleSide} />
-      </mesh>
-
-      {/* Swinging Bullseye Target */}
-      <group ref={swingGroupRef} position={[0, 1.55, 0]}>
-        {/* Hanging rod */}
-        <mesh position={[0, 0.44, 0]}>
-          <cylinderGeometry args={[0.025, 0.025, 0.85, 8]} />
-          <meshStandardMaterial color={PALETTE.gold} metalness={0.5} roughness={0.3} />
-        </mesh>
-        {/* Target disc */}
-        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.46, 0.46, 0.09, 24]} />
-          <meshStandardMaterial
-            ref={discMatRef}
-            map={bullseyeTex}
-            emissive="#fbbf24"
-            emissiveIntensity={0.15}
-            roughness={0.35}
-          />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-export function MinigameProps({
-  localPoseRef,
-  minigameRef,
-  targetPosRef,
-  spectator,
-  onStepPad,
-}: {
-  localPoseRef: MutableRefObject<LocalPlayerPose>;
-  minigameRef: MutableRefObject<MinigameLiveRefState>;
-  targetPosRef: MutableRefObject<TargetLiveState | null>;
-  spectator: boolean;
-  onStepPad: (side: PredictionSide) => void;
-}) {
-  return (
-    <group>
-      <PredictionPad
-        side="long"
-        position={[PREDICTION_PADS.long.x, 0, PREDICTION_PADS.long.z]}
-        localPoseRef={localPoseRef}
-        minigameRef={minigameRef}
-        spectator={spectator}
-        onStepPad={onStepPad}
-      />
-      <PredictionPad
-        side="short"
-        position={[PREDICTION_PADS.short.x, 0, PREDICTION_PADS.short.z]}
-        localPoseRef={localPoseRef}
-        minigameRef={minigameRef}
-        spectator={spectator}
-        onStepPad={onStepPad}
-      />
-      <SnowballTargetStand targetPosRef={targetPosRef} />
     </group>
   );
 }

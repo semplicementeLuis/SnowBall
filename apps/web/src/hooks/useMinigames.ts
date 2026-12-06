@@ -111,7 +111,7 @@ export function useMinigames(marketRef: MutableRefObject<BtcMarketSnapshot>): {
   minigameRef: MutableRefObject<MinigameLiveRefState>;
   setStakeOption: (option: StakeOption) => void;
   placePrediction: (side: PredictionSide) => void;
-  onTargetHit: () => void;
+  onBirdHit: () => void;
 } {
   const initialRef = useRef<PersistedState | null>(null);
   if (initialRef.current === null) {
@@ -233,9 +233,9 @@ export function useMinigames(marketRef: MutableRefObject<BtcMarketSnapshot>): {
     [marketRef, pushOutcome, syncAll],
   );
 
-  const onTargetHit = useCallback(() => {
+  const onBirdHit = useCallback(() => {
     const now = Date.now();
-    if (now - targetStreakRef.current.lastHitMs < 7500) {
+    if (now - targetStreakRef.current.lastHitMs < 8500) {
       targetStreakRef.current.count += 1;
     } else {
       targetStreakRef.current.count = 1;
@@ -243,7 +243,7 @@ export function useMinigames(marketRef: MutableRefObject<BtcMarketSnapshot>): {
     targetStreakRef.current.lastHitMs = now;
 
     const streak = targetStreakRef.current.count;
-    const reward = Math.min(50, 25 + (streak - 1) * 10);
+    const reward = Math.min(80, 40 + (streak - 1) * 10);
     balanceRef.current += reward;
     targetHitsRef.current += 1;
     resetAtMsRef.current = null;
@@ -252,7 +252,7 @@ export function useMinigames(marketRef: MutableRefObject<BtcMarketSnapshot>): {
     pushOutcome(
       'target',
       reward,
-      streak >= 2 ? `Bullseye x${streak}! +${reward}` : `Target Hit! +${reward}`,
+      streak >= 2 ? `Sky Combo x${streak}! +${reward}` : `Bird Hit! +${reward}`,
     );
     syncAll();
   }, [pushOutcome, syncAll]);
@@ -337,6 +337,6 @@ export function useMinigames(marketRef: MutableRefObject<BtcMarketSnapshot>): {
     minigameRef,
     setStakeOption,
     placePrediction,
-    onTargetHit,
+    onBirdHit,
   };
 }
