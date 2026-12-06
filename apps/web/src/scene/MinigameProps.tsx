@@ -281,7 +281,7 @@ export function MinigameProps({
     <group>
       <PredictionPad
         side="long"
-        position={[PREDICTION_PADS.long.x, 0, PREDICTION_PADS.long.z]}
+        position={[PREDICTION_PADS.long.x, 0.08, PREDICTION_PADS.long.z]}
         localPoseRef={localPoseRef}
         minigameRef={minigameRef}
         spectator={spectator}
@@ -289,7 +289,7 @@ export function MinigameProps({
       />
       <PredictionPad
         side="short"
-        position={[PREDICTION_PADS.short.x, 0, PREDICTION_PADS.short.z]}
+        position={[PREDICTION_PADS.short.x, 0.08, PREDICTION_PADS.short.z]}
         localPoseRef={localPoseRef}
         minigameRef={minigameRef}
         spectator={spectator}

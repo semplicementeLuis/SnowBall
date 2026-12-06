@@ -41,8 +41,8 @@ export const WELCOME_ARCH = {
 } as const;
 
 export const PREDICTION_PADS = {
-  long: { x: -2.2, z: -6.4, radius: 1.22 },
-  short: { x: 2.2, z: -6.4, radius: 1.22 },
+  long: { x: -2.2, z: -3.8, radius: 1.22 },
+  short: { x: 2.2, z: -3.8, radius: 1.22 },
 } as const;
 
 import type { CottageVariant } from './GingerbreadHouse';
