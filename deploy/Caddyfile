@@ -1,0 +1,35 @@
+{$PUBLIC_DOMAIN:localhost} {
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "no-referrer"
+    Permissions-Policy "camera=(), geolocation=(), payment=(), usb=()"
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' wss: https://api.binance.com wss://stream.binance.com:9443 https://api.exchange.coinbase.com wss://ws-feed.exchange.coinbase.com https://api.coinbase.com; frame-ancestors 'none'; base-uri 'self';"
+    -Server
+  }
+
+  @api_or_ws {
+    path /api/* /ws
+  }
+  handle @api_or_ws {
+    reverse_proxy server:3001 {
+      header_up X-Real-IP {remote_host}
+      transport http {
+        dial_timeout 3s
+        read_timeout 30s
+      }
+    }
+  }
+
+  @immutable_assets {
+    path /assets/*
+  }
+  header @immutable_assets Cache-Control "public, max-age=31536000, immutable"
+
+  root * /srv
+  try_files {path} /index.html
+  file_server
+}

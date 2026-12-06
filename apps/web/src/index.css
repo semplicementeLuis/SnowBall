@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+
+  /* Unified Festive Toybox Palette */
+  --snow-cream: #fff9f0;
+  --snow-cream-warm: #f5e6cf;
+  --snow-cream-deep: #ead3b3;
+  --cocoa-ink: #381e11;
+  --cocoa-border: #5c331c;
+  --cocoa-muted: #7c4e32;
+  --cocoa-hud: rgba(34, 18, 10, 0.84);
+  --gold-trim: #f2be4d;
+  --santa-red: #d62828;
+  --santa-red-dark: #8a1616;
+  --pine-green: #1f7a4c;
+  --pine-green-dark: #134f31;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: #0b1324;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.candy-ribbon {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #d62828 0px,
+    #d62828 9px,
+    #fff9f0 9px,
+    #fff9f0 17px,
+    #1f7a4c 17px,
+    #1f7a4c 20px,
+    #fff9f0 20px,
+    #fff9f0 28px
+  );
+}
+
+.toy-gloss {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.36);
+}
+
+.parchment-dots {
+  background-image: radial-gradient(rgba(124, 78, 50, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}

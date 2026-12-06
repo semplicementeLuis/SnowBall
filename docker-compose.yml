@@ -1,0 +1,67 @@
+services:
+  server:
+    build:
+      context: .
+      target: server
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      TRUST_PROXY: "${TRUST_PROXY:-1}"
+      PUBLIC_URL: "${PUBLIC_URL:-https://localhost}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-https://localhost}"
+      MAX_USERS_PER_GLOBE: "${MAX_USERS_PER_GLOBE:-14}"
+      MAX_GLOBES: "${MAX_GLOBES:-50}"
+      MAX_SPECTATORS: "${MAX_SPECTATORS:-300}"
+      MAX_TOTAL_CONNECTIONS: "${MAX_TOTAL_CONNECTIONS:-1000}"
+      MAX_CONNECTIONS_PER_IP: "${MAX_CONNECTIONS_PER_IP:-6}"
+      HTTP_RATE_LIMIT_MAX: "${HTTP_RATE_LIMIT_MAX:-120}"
+      HTTP_RATE_LIMIT_WINDOW_MS: "${HTTP_RATE_LIMIT_WINDOW_MS:-60000}"
+    volumes:
+      - ./apps/server/data:/app/data:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  caddy:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_STRIPE_BILLBOARD_LINK: "${VITE_STRIPE_BILLBOARD_LINK:-}"
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_DOMAIN: "${PUBLIC_DOMAIN:-localhost}"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+volumes:
+  caddy_data:
+  caddy_config:
