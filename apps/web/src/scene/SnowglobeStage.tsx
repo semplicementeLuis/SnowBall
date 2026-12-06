@@ -4,6 +4,7 @@ import type { BillboardSlot, PlayerProfile, Vec3 } from '@snowglobe/shared';
 import { type MutableRefObject, memo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { BtcMarketSnapshot } from '../hooks/useBtcPrice';
+import type { MinigameLiveRefState, PredictionSide } from '../hooks/useMinigames';
 import type { IncomingSnowball, RemotePlayerData } from '../hooks/useMultiplayer';
 import { ChristmasCenterpiece } from './ChristmasCenterpiece';
 import { ChristmasLights } from './ChristmasLights';
@@ -13,6 +14,7 @@ import {
   type TouchInputState,
 } from './FirstPersonController';
 import { CottageSmokeSystem, GingerbreadHouse } from './GingerbreadHouse';
+import { MinigameProps, type TargetLiveState } from './MinigameProps';
 import { PALETTE } from './palette';
 import { COTTAGES, PLAYER_EYE_HEIGHT, PLAYER_SPAWN } from './plazaLayout';
 import {
@@ -108,6 +110,9 @@ interface SnowglobeStageProps {
   onThrowRequest: () => void;
   onSnowballThrown: (origin: Vec3, direction: Vec3) => void;
   onHitScored: () => void;
+  minigameRef: MutableRefObject<MinigameLiveRefState>;
+  onStepPredictionPad: (side: PredictionSide) => void;
+  onTargetHit: () => void;
 }
 
 const WARM_LIGHT_COLOR = new THREE.Color('#ffbe6b');
@@ -364,10 +369,14 @@ export const SnowglobeStage = memo(function SnowglobeStage({
   onThrowRequest,
   onSnowballThrown,
   onHitScored,
+  minigameRef,
+  onStepPredictionPad,
+  onTargetHit,
 }: SnowglobeStageProps) {
   const snowmanHitMapRef = useRef<Record<number, number>>({});
   const snowmanStatesRef = useRef<SnowmanNpcState[]>(createInitialSnowmanStates());
   const npcSnowballsRef = useRef<NpcSnowballThrow[]>([]);
+  const targetPosRef = useRef<TargetLiveState | null>(null);
   const [webglLost, setWebglLost] = useState(false);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const preset = QUALITY_PRESETS[qualityMode];
@@ -483,6 +492,13 @@ export const SnowglobeStage = memo(function SnowglobeStage({
 
         <ChristmasCenterpiece marketRef={marketRef} />
         <ChristmasLights />
+        <MinigameProps
+          localPoseRef={localPoseRef}
+          minigameRef={minigameRef}
+          targetPosRef={targetPosRef}
+          spectator={spectator}
+          onStepPad={onStepPredictionPad}
+        />
         <PlazaDetails
           snowmanHitMapRef={snowmanHitMapRef}
           snowmanStatesRef={snowmanStatesRef}
@@ -516,8 +532,10 @@ export const SnowglobeStage = memo(function SnowglobeStage({
           snowmanStatesRef={snowmanStatesRef}
           snowmanHitMapRef={snowmanHitMapRef}
           throwTriggerRef={throwTriggerRef}
+          targetPosRef={targetPosRef}
           onSnowballThrown={onSnowballThrown}
           onHitScored={onHitScored}
+          onTargetHit={onTargetHit}
         />
 
         <FirstPersonController

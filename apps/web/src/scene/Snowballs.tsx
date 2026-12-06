@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { IncomingSnowball, RemotePlayerData } from '../hooks/useMultiplayer';
 import type { LocalPlayerPose } from './FirstPersonController';
 import { playSnowballHit, playSnowballThrow } from './footsteps';
+import type { TargetLiveState } from './MinigameProps';
 import { createSnowflakeTexture } from './palette';
 import type { NpcSnowballThrow, SnowmanNpcState } from './PlazaDetails';
 import { PLAYER_EYE_HEIGHT } from './plazaLayout';
@@ -47,8 +48,10 @@ export function Snowballs({
   snowmanStatesRef,
   snowmanHitMapRef,
   throwTriggerRef,
+  targetPosRef,
   onSnowballThrown,
   onHitScored,
+  onTargetHit,
 }: {
   localPoseRef: MutableRefObject<LocalPlayerPose>;
   remotePlayersRef: MutableRefObject<Map<string, RemotePlayerData>>;
@@ -57,8 +60,10 @@ export function Snowballs({
   snowmanStatesRef: MutableRefObject<SnowmanNpcState[]>;
   snowmanHitMapRef: MutableRefObject<Record<number, number>>;
   throwTriggerRef: MutableRefObject<number>;
+  targetPosRef?: MutableRefObject<TargetLiveState | null>;
   onSnowballThrown: (origin: Vec3, direction: Vec3) => void;
   onHitScored: () => void;
+  onTargetHit?: () => void;
 }) {
   const instancedRef = useRef<THREE.InstancedMesh>(null);
   const splashPointsRef = useRef<THREE.Points>(null);
@@ -68,6 +73,8 @@ export function Snowballs({
   onSnowballThrownRef.current = onSnowballThrown;
   const onHitScoredRef = useRef(onHitScored);
   onHitScoredRef.current = onHitScored;
+  const onTargetHitRef = useRef(onTargetHit);
+  onTargetHitRef.current = onTargetHit;
 
   const snowballsRef = useRef<ActiveSnowball[]>(
     Array.from({ length: MAX_SNOWBALLS }, () => ({
@@ -269,6 +276,23 @@ export function Snowballs({
             }
             hit = true;
             break;
+          }
+        }
+
+        // Check Snowball Target Stand
+        if (!hit && targetPosRef?.current) {
+          const tgt = targetPosRef.current;
+          const dx = sb.x - tgt.x;
+          const dy = sb.y - tgt.y;
+          const dz = sb.z - tgt.z;
+          if (dx * dx + dy * dy + dz * dz < 0.68 * 0.68) {
+            tgt.hitUntilMs = now + 500;
+            spawnSplash(sb.x, sb.y, sb.z);
+            if (sb.isLocal) {
+              playSnowballHit(false);
+              onTargetHitRef.current?.();
+            }
+            hit = true;
           }
         }
 

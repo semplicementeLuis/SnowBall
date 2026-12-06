@@ -10,6 +10,7 @@ import { EntryOverlay } from './components/EntryOverlay';
 import { PlazaHud } from './components/PlazaHud';
 import { TouchControls } from './components/TouchControls';
 import { useBtcPrice } from './hooks/useBtcPrice';
+import { useMinigames } from './hooks/useMinigames';
 import { useMultiplayer } from './hooks/useMultiplayer';
 import type {
   LocalPlayerPose,
@@ -73,6 +74,7 @@ export function App() {
   const [snowballHits, setSnowballHits] = useState(0);
 
   const { marketRef, hudState } = useBtcPrice(profile !== null);
+  const minigames = useMinigames(marketRef);
   const multiplayer = useMultiplayer(profile);
 
   const { sendChat, sendMove, sendReaction, sendSnowballThrow, toggleMute } = multiplayer;
@@ -272,6 +274,9 @@ export function App() {
         onThrowRequest={handleThrowRequest}
         onSnowballThrown={sendSnowballThrow}
         onHitScored={handleHitScored}
+        minigameRef={minigames.minigameRef}
+        onStepPredictionPad={minigames.placePrediction}
+        onTargetHit={minigames.onTargetHit}
       />
 
       {/* Crisp snow-dot center reticle when pointer-locked */}
@@ -311,6 +316,8 @@ export function App() {
             qualityMode={qualityMode}
             onSetQualityMode={handleSetQualityMode}
             isPointerLocked={isPointerLocked}
+            minigameHud={minigames.hudState}
+            onSetStakeOption={minigames.setStakeOption}
           />
 
           <TouchControls

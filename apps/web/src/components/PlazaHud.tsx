@@ -4,6 +4,11 @@ import {
   type PlayerProfile,
 } from '@snowglobe/shared';
 import { type FormEvent, type RefObject, useState } from 'react';
+import {
+  type MinigameHudState,
+  STAKE_OPTIONS,
+  type StakeOption,
+} from '../hooks/useMinigames';
 import type { ChatFeedEntry } from '../hooks/useMultiplayer';
 import type { CameraMode, QualityMode } from '../scene/SnowglobeStage';
 import {
@@ -63,6 +68,8 @@ export function PlazaHud({
   qualityMode,
   onSetQualityMode,
   isPointerLocked,
+  minigameHud,
+  onSetStakeOption,
 }: {
   profile: PlayerProfile;
   serverStatus: 'checking' | 'online' | 'offline';
@@ -89,6 +96,8 @@ export function PlazaHud({
   qualityMode: QualityMode;
   onSetQualityMode: (mode: QualityMode) => void;
   isPointerLocked: boolean;
+  minigameHud: MinigameHudState;
+  onSetStakeOption: (option: StakeOption) => void;
 }) {
   const [openMenu, setOpenMenu] = useState<'none' | 'roster' | 'settings'>('none');
   const [emotesOpen, setEmotesOpen] = useState(false);
@@ -111,6 +120,18 @@ export function PlazaHud({
         ? 'text-[#FDA4AF]'
         : 'text-[#FFE8A3]';
 
+  const activeBet = minigameHud.activeBet;
+  const liveBetPrice = minigameHud.currentPrice ?? activeBet?.entryPrice ?? null;
+  const betStatus =
+    activeBet && liveBetPrice !== null
+      ? liveBetPrice === activeBet.entryPrice
+        ? 'flat'
+        : (activeBet.side === 'long' && liveBetPrice > activeBet.entryPrice) ||
+            (activeBet.side === 'short' && liveBetPrice < activeBet.entryPrice)
+          ? 'winning'
+          : 'losing'
+      : 'flat';
+
   const handleChatSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = draft.trim();
@@ -125,9 +146,9 @@ export function PlazaHud({
 
   return (
     <>
-      {/* TOP-LEFT: Single compact Live BTC Ticker */}
-      <div className="pointer-events-none fixed left-3 top-3 z-30 sm:left-4 sm:top-4">
-        <HudPill title={`Server: ${serverStatus}`}>
+      {/* TOP-LEFT: Live BTC Ticker + SnowCoins Minigame Bar */}
+      <div className="fixed left-3 top-3 z-30 flex flex-col items-start gap-2 sm:left-4 sm:top-4">
+        <HudPill title={`Server: ${serverStatus}`} className="pointer-events-none">
           <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#8C5308] bg-[#F5B82E] text-[11px] font-black text-[#381E11]">
             ₿
           </span>
@@ -148,6 +169,90 @@ export function PlazaHud({
           )}
           <span className={`ml-0.5 inline-block h-2 w-2 rounded-full ${statusDot}`} />
         </HudPill>
+
+        {/* SnowCoins Balance & Minigame Status */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <HudPill title="SnowCoins balance (step on Green/Red pads or hit Target!)">
+            <span className="text-sm leading-none">🪙</span>
+            <span className="font-display text-sm font-bold tabular-nums text-[#FFE8A3]">
+              {priceFormatter.format(minigameHud.balance)}
+            </span>
+
+            {!activeBet && minigameHud.balance > 0 && (
+              <div className="ml-1 flex items-center gap-0.5 border-l border-[#8C5A3C]/60 pl-1.5">
+                {STAKE_OPTIONS.map((opt) => {
+                  const selected = minigameHud.stakeOption === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        onSetStakeOption(opt);
+                      }}
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold transition ${
+                        selected
+                          ? 'bg-[#F5B82E] text-[#381E11]'
+                          : 'text-[#F5E6CF]/80 hover:bg-[#5C331C] hover:text-[#FFF9F0]'
+                      }`}
+                      title={`Bet ${opt === 'all' ? 'All-In' : opt} SnowCoins`}
+                    >
+                      {opt === 'all' ? 'ALL' : opt}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeBet && (
+              <div className="ml-1 flex items-center gap-1.5 border-l border-[#8C5A3C]/60 pl-2 text-[11px] font-extrabold tabular-nums">
+                <span
+                  className={`rounded-md px-1.5 py-0.5 ${
+                    activeBet.side === 'long'
+                      ? 'bg-[#14532D] text-[#86EFAC]'
+                      : 'bg-[#7F1D1D] text-[#FECACA]'
+                  }`}
+                >
+                  {activeBet.side === 'long' ? 'LONG ▲' : 'SHORT ▼'} {activeBet.stake}
+                </span>
+                <span
+                  className={
+                    betStatus === 'winning'
+                      ? 'text-[#6EE7B7]'
+                      : betStatus === 'losing'
+                        ? 'text-[#FDA4AF]'
+                        : 'text-[#FFE8A3]'
+                  }
+                >
+                  {betStatus === 'winning' ? 'WINNING' : betStatus === 'losing' ? 'LOSING' : 'FLAT'}
+                </span>
+                <span className="text-[#FFF9F0]">{minigameHud.betRemainingSec ?? 0}s</span>
+              </div>
+            )}
+
+            {!activeBet && minigameHud.resetRemainingSec !== null && (
+              <span className="ml-1 rounded-md bg-[#7F1D1D]/90 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FECACA] tabular-nums">
+                Refill in {minigameHud.resetRemainingSec}s
+              </span>
+            )}
+          </HudPill>
+
+          {minigameHud.lastOutcome && (
+            <div
+              className={`pointer-events-none rounded-full border-2 px-2.5 py-1 text-[11px] font-extrabold shadow-md ${
+                minigameHud.lastOutcome.type === 'win' ||
+                minigameHud.lastOutcome.type === 'target' ||
+                minigameHud.lastOutcome.type === 'reset'
+                  ? 'border-[#4ade80] bg-[#14532D]/95 text-[#DCFCE7]'
+                  : minigameHud.lastOutcome.type === 'loss'
+                    ? 'border-[#f87171] bg-[#7F1D1D]/95 text-[#FEE2E2]'
+                    : 'border-[#F5B82E] bg-[#3B1E10]/95 text-[#FFE8A3]'
+              }`}
+            >
+              {minigameHud.lastOutcome.message}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* TOP-RIGHT: Minimal 3-item action cluster (Score, Players, Settings) */}
